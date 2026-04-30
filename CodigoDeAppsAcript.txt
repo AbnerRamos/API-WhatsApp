@@ -1,0 +1,128 @@
+//URL de API (endpoint HTTP, mi API local expuesta con ngrok)
+var urlMiPC = "https://barbell-unwelcome-implosion.ngrok-free.dev/enviar";
+var urlPacManPC = "https://storewide-unknotted-pending.ngrok-free.dev/enviar";
+//
+
+//ID de grupos de WhatsApp
+var idPruebas = "120363376791186346@g.us";
+var idGrupoReal = "5214921013492-1573933251@g.us";
+
+//Numeros de WhatsApp
+var numeroPropio = "5214922590367@c.us"
+
+//----------------------------------------------//
+//--Función para enviar mensajes por whats app--//
+//----------------------------------------------//
+function enviarWhatsApp(e) {
+  
+  //Protección básica, lanza error si se ejecuta por accidente
+  if (!e) return;
+
+  //Obtener datos del formulario (extraidos como arreglo de las repsuestas)
+  var datos = e.values;
+
+  //Respuestas del formulario
+  var fecha = datos[0];
+  var sap = datos[1];
+  var turno = datos[2];
+  var linea = datos[3];
+  var tipoProducto = datos[4];
+  var equipo = datos[5];
+  var estado1880 = datos[7];
+  var estado1620 = datos[8];
+
+  //Hoja de cálculo donde están todas personas de planta
+  var hojaPersonal = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Personal");
+
+  //Extrae los datos almacenados en la hoja de cálculo
+  var datosPersonal = hojaPersonal.getDataRange().getValues();
+
+  //busca en la hoja "Personal" el nombre de la persona que tenga el SAP que se envió en el formulario
+  var nombre = obtenerNombrePorSAP(sap, datosPersonal);
+
+// Construcción de mensajes de acuerdo al estado del videojet
+  //Para Videojets 1880:
+  if (estado1880 === "Necesita limpieza (arriba de umbral)" || estado1880 === "Necesita mantenimiento (muy arriba de umbral)") {
+
+    var body ="*🚨 Alerta de limpieza y/o mantenimiento* \n" +
+              "\n⚠️ Estado: " + estado1880 +
+              "\n🖨 Videojet No: " + equipo +
+              "\n🖨 Tipo de videojet: 1880" +
+              "\n📍 Línea: " + linea +
+              "\n📅 Fecha de aviso: " + fecha +
+              "\n👤 Sap de operador: " + sap +
+              "\n👤 Nombre de operador: " + nombre +
+              "\n🕒 Turno: " + turno;
+
+    //Se llama la función enviarMensaje
+    enviarMensaje(body);
+  }
+  
+  //Para Videojets 1620:
+  if (estado1620 === "Falla (necesita atención)") {
+
+    var body ="*🚨 Alerta de falla* \n" +
+              "\n⚠️ Estado: " + estado1620 +
+              "\n🖨 Videojet No: " + equipo +
+              "\n🖨 Tipo de videojet: 1620" +
+              "\n📍 Línea: " + linea +
+              "\n📅 Fecha de aviso: " + fecha +
+              "\n👤 Sap de operador: " + sap +
+              "\n👤 Nombre de operador: " + nombre +
+              "\n🕒 Turno: " + turno;
+
+      enviarMensaje(body);
+    }
+}
+
+
+//----------------------------------------------------//
+//--Función para extraer el nombre por medio del sap--//
+//----------------------------------------------------//
+function obtenerNombrePorSAP(sapBuscado, datosPersonal) {
+
+  //Recorre todas las filas, empezando el for en 1 y no en 0 para saltar los encabezados
+  for (var i = 1; i < datosPersonal.length; i++) {
+
+    //Extrae datos de sap y nombre
+    var sap = datosPersonal[i][1]; // Columna B
+    var nombre = datosPersonal[i][2]; // Columna C
+
+    //Comparación, si el sap es el que busca, regresa el nombre
+    if (sap == sapBuscado) {
+      return nombre;
+    }
+  }
+
+  //Si no encuentra el nombre que se busca, regresa "no encontrado"
+  return "No encontrado";
+}
+
+
+//--------------------------------------------------//
+//--Función para enviar mensajes corriendo numeros--//
+//--------------------------------------------------//
+function enviarMensaje(body) {
+  //Construcción de payload, (lo que se envía al bot)
+  var payload = {
+    mensaje: body,
+    destinos: 
+    [
+      idGrupoReal,
+      numeroPropio
+    ]
+  };
+
+  //Configuración HTTP
+  var options = {
+    method: "post",                    //Enviar datos
+    contentType: "application/json",   //Formato estándar
+    payload: JSON.stringify(payload)   //Convierte a texto
+  };
+
+  //Envío real al bot
+  var response = UrlFetchApp.fetch(urlPacManPC, options);
+
+  //Log para depuración
+  Logger.log(response.getContentText());
+}
